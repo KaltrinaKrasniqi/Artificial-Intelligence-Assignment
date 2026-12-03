@@ -1,0 +1,8 @@
+https://api.optimize.esa.int/data/spoc3/torso/easy.gr
+SHA256: 1013552d860d1f54b2658979aa9276aab01999bd0fd74551f7ffc00030f46030
+
+https://api.optimize.esa.int/data/spoc3/torso/medium.gr
+SHA256: 5efe9a480cc11ab6ccd2406423f2fcdb38913f3fc924990a0cbca2e2f7ff8345
+
+https://api.optimize.esa.int/data/spoc3/torso/hard.gr
+SHA256: d657ddc5e84d6e90837233d26ccf8c9b2fce57d3f7c381341f8313f8afa0aa89

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Killer Sudoku · AI Lab</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/killer-sudoku.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">▦</span><span>AI Lab<small>ARTIFICIAL INTELLIGENCE</small></span></a>
+    <nav class="phase-switch" aria-label="Assignment phase">
+      <a href="/">Phase 1</a><a href="/phase2" aria-current="true">Phase 2</a>
+    </nav>
+    <div class="nav-caption">PROBLEMS</div>
+    <nav aria-label="Phase 2 problems">
+      <a class="nav-item" href="/phase2"><span class="nav-icon" aria-hidden="true">♛</span><span>Blocked N-Queens<small>A* Search</small></span></a>
+      <a class="nav-item" href="/phase2/guest-seating"><span class="nav-icon" aria-hidden="true">◎</span><span>Guest Seating<small>SAT</small></span></a>
+      <a class="nav-item active" href="/phase2/killer-sudoku" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span><span>Killer Sudoku<small>CSP</small></span></a>
+        <a class="nav-item" href="/phase2/torso"><span class="nav-icon" aria-hidden="true">⑂</span><span>Torso Decompositions<small>Local Search</small></span></a>
+    </nav>
+    
+  </aside>
+  <main>
+    <header class="topbar"><span>Laboratory <span class="slash">/</span> Phase 2</span><span class="course-tag">AI · 2026/27</span></header>
+    <section class="workspace">
+      <div class="page-heading"><div><h1>Killer Sudoku</h1><p>Fill the grid and match the target sum in every cage.</p></div><span class="engine-badge">Constraint Programming</span></div>
+      <div class="experiment">
+        <section class="panel controls-panel">
+          <div class="panel-heading"><h2>Configure experiment</h2></div>
+          <form id="killer-form">
+            <div class="control-section">
+              <label for="killer-preset">Instance</label>
+              <select id="killer-preset"><option value="example">Demonstration puzzle</option><option value="conflict">Contradictory cage sums</option></select>
+              <p class="field-hint">The demonstration can have multiple valid solutions.</p>
+              <button class="primary-button" type="submit">Solve puzzle</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel result-panel" aria-label="Killer Sudoku board">
+          <div class="result-heading"><div><h2>Problem board</h2><span id="killer-status" class="field-hint" role="status">Loading board…</span></div></div>
+          <div class="board-area"><table id="killer-board" aria-label="Sudoku grid with cage sums"></table></div>
+          <div class="board-footer"><span>Dashed borders separate cages. The small number is the cage sum.</span></div>
+          <div id="killer-playback" class="presentation" hidden>
+            <div><strong>Solution playback</strong><span id="killer-step" class="field-hint" aria-live="polite"></span></div>
+            <div class="presentation-buttons">
+              <button id="killer-play" class="small-button" type="button">Play</button>
+              <button class="small-button" type="button" data-step="-1">Previous row</button>
+              <button class="small-button" type="button" data-step="1">Next row</button>
+              <button class="small-button" type="button" data-step="all">Show all</button>
+            </div>
+          </div>
+          <section id="killer-conflict" class="guide-formula" aria-labelledby="killer-conflict-title" hidden>
+            <h3 id="killer-conflict-title" class="formula-label">Why this puzzle is UNSAT</h3>
+            <div class="seating-proof">
+              <ol>
+                <li>
+                  <strong><span id="killer-conflict-row"></span> is covered by these cages.</strong>
+                  <ul id="killer-conflict-cages"></ul>
+                  Their targets fix the row total at <code id="killer-conflict-total"></code>.
+                </li>
+                <li><strong>The Sudoku rule fixes the same row total.</strong> Each digit from 1 to 9 must appear once, so the sum is <code>1 + 2 + … + 9 = 45</code>.</li>
+                <li class="seating-proof-failed"><strong>Contradiction.</strong> <span id="killer-conflict-difference"></span></li>
+              </ol>
+              <p>The highlighted row is enough to explain the contradiction. The solver rejected the initial state during propagation.</p>
+            </div>
+          </section>
+          <p id="killer-stats" class="queens-result field-hint" hidden></p>
+        </section>
+      </div>
+      <section class="problem-guide" aria-labelledby="killer-guide">
+        <div class="guide-heading"><h2 id="killer-guide">Killer Sudoku: from model to search</h2></div>
+        <div class="guide-topics">
+          <details class="guide-topic" open>
+            <summary><span class="topic-number">01</span><span>Problem model</span></summary>
+            <p>Fill a 9 × 9 board with digits 1–9. Rows, columns, boxes and cages forbid repeated digits, and each cage has a target sum.</p>
+            <div class="guide-formula"><div class="formula-label">Two-cell cage</div><div class="search-flow">A + B = 4 and A ≠ B → (1, 3) or (3, 1)</div></div>
+            <p class="guide-example">The distinct-digit rule rules out 2 + 2.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">02</span><span>Representation: variables and domains</span></summary>
+            <p>Each cell has a variable Xᵣ,𝚌. The solver stores its candidates in a nine-bit mask. Each cage stores its cells and target sum.</p>
+            <div class="guide-formula"><div class="formula-label">A cell domain</div><div class="search-flow">D(X₁,₁) = {1, 3}</div></div>
+            <p class="guide-example">After propagating a two-cell cage with sum 4, both domains can shrink from 1–9 to {1, 3}.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">03</span><span>Objective function</span></summary>
+            <p>The goal is feasibility. Find a complete assignment satisfying every Sudoku and cage constraint. Any valid complete assignment meets the objective.</p>
+            <div class="guide-formula"><div class="formula-label">Goal test</div><div class="search-flow">81 assigned digits + every constraint satisfied</div></div>
+            <p class="guide-example">A complete grid with a cage total of 5 where the target is 4 fails validation.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">04</span><span>Evaluation: constraint consistency</span></summary>
+            <p>A partial state is checked by propagating its constraints. An empty domain or a cage with no supported assignment ends the branch. MRV counts candidates to pick the next cell.</p>
+            <div class="guide-formula"><div class="formula-label">MRV choice</div><div class="search-flow">|D(A)| = 2, |D(B)| = 3 → choose A</div></div>
+            <p class="guide-example">A state with remaining candidates may still need search before feasibility is known.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">05</span><span>Search space and neighbors</span></summary>
+            <p>A state consists of the current domains. Each child fixes one candidate in the cell selected by MRV, then propagates that choice.</p>
+            <div class="guide-formula"><div class="formula-label">Branching</div><div class="search-flow">D(A) = {1, 3} → try A = 1 or A = 3</div></div>
+            <p class="guide-example">If A = 1 fails, the solver restores the earlier domains before trying A = 3.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">06</span><span>Forward checking and cage propagation</span></summary>
+            <p>A fixed digit is removed from its Sudoku peers. For each cage, only values supported by a distinct-digit assignment summing to its target remain.</p>
+            <div class="guide-formula"><div class="formula-label">A forced cage</div><div class="search-flow">Remove 1 from A → rule out (1, 3) → A = 3 and B = 1</div></div>
+            <p class="guide-example">Newly fixed digits can shrink other domains, so the solver repeats propagation until stable.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">07</span><span>Algorithm: backtracking with MRV</span></summary>
+            <p>Propagate first. If every cell is assigned, return the solution. Otherwise choose a cell with MRV and try its candidates. If all branches fail, return UNSAT.</p>
+            <div class="guide-formula"><div class="formula-label">Search flow</div><div class="search-flow">Propagate → Choose with MRV → Try a digit → Propagate again</div></div>
+            <p class="guide-example">The demonstration visits 11 states and rejects 2 during propagation before returning its first valid solution.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">08</span><span>Reading the result</span></summary>
+            <p>The validator checks the complete board against every constraint. The statistics count visited search states and states rejected by propagation.</p>
+            <div class="guide-formula"><div class="formula-label">Contradictory first row</div><div class="search-flow">Cage targets sum to 40. Sudoku digits 1–9 sum to 45.</div></div>
+            <p class="guide-example">The conflict preset is UNSAT and is rejected during initial propagation.</p>
+          </details>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

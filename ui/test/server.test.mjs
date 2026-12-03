@@ -118,10 +118,10 @@ test('A printed success cannot bypass the independent validator', () => {
 });
 test('HTTP integration with the actual C++ programs', async (t) => {
   const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const root = process.env.AI_PROJECT_ROOT || path.resolve(directory, '..');
+
   const server = spawn(process.execPath, ['server.mjs'], {
     cwd: directory,
-    env: { ...process.env, AI_PROJECT_ROOT: root, PORT: '8791' },
+    env: { ...process.env, PORT: '8791' },
     windowsHide: true,
   });
   t.after(() => server.kill());

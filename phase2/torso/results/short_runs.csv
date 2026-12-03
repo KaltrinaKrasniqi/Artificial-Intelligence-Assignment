@@ -1,0 +1,13 @@
+graph,method,budget_seconds,seed,standalone_score
+easy,hill,15,61,-1814550
+easy,anneal,15,62,-1814567
+easy,evolution,15,63,-1816276
+easy,neuro,15,64,-1814542
+medium,hill,15,61,-1608902
+medium,anneal,15,62,-1620999
+medium,evolution,15,63,-1612380
+medium,neuro,15,64,-1605253
+hard,hill,15,61,-5288886
+hard,anneal,15,62,-5273419
+hard,evolution,15,63,-5232139
+hard,neuro,15,64,-4795358

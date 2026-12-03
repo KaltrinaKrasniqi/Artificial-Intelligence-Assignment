@@ -48,6 +48,16 @@ export function requestArgs(body) {
       model: 'general',
     };
   }
+  if (body.problem === 'blocked-queens') {
+    if (!['easy', 'medium', 'hard'].includes(body.preset)) throw new Error('Board not allowed.');
+    if (!['h1', 'h2', 'h3'].includes(body.heuristic)) throw new Error('Heuristic not allowed.');
+    return {
+      program: 'blocked_n_queens',
+      args: ['--preset', body.preset, body.heuristic],
+      seconds,
+      model: 'blocked-queens',
+    };
+  }
   throw new Error('Unknown problem.');
 }
 
@@ -104,14 +114,30 @@ export function checkGolfers(schedule, g, p, w) {
   }
   return true;
 }
+export function readQueensBoard(stdout) {
+  return [...stdout.matchAll(/^Board: ([.#]+)\r?$/gm)].map((row) => row[1]);
+}
+
 export function parseOutput(stdout, stderr, code, request, model, reason = null) {
   const lines = stdout.split(/\r?\n/),
     metrics = {};
   for (const line of lines) {
     const match = line.match(
-      /^(Visited|Generated|Backtracks|Iterations|Maximum depth(?: \(unfixed cells\))?|Peak frontier \(BFS\)|Time \(ms\)): ([\d.eE+-]+)$/,
+      /^(Visited|Generated|Expanded|Pruned|Solve time \(ms\)|Backtracks|Iterations|Maximum depth(?: \(unfixed cells\))?|Peak frontier \(BFS\)|Time \(ms\)): ([\d.eE+-]+)$/,
     );
     if (match) metrics[match[1]] = Number(match[2]);
+  }
+  if (request.problem === 'blocked-queens') {
+    const reported = lines.find((line) => /^Status: (SOLVED|UNSAT)$/.test(line))?.slice(8);
+    return {
+      status: reason ? 'UNKNOWN' : code === 0 && reported ? reported : 'ERROR',
+      board: readQueensBoard(stdout),
+      placement: code === 0 && !reason && reported === 'SOLVED'
+        ? lines.filter((line) => /^queen\(\d+,\d+\)\.$/.test(line))
+        : [],
+      metrics,
+      message: reason || (code !== 0 || !reported ? stderr.trim() || 'Solver failed.' : ''),
+    };
   }
   let grid = null,
     schedule = null,

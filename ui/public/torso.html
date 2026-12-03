@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torso Decompositions · AI Lab</title>
+<link rel="stylesheet" href="/styles.css"><script type="module" src="/torso.js"></script>
+</head><body>
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">▦</span><span>AI Lab<small>ARTIFICIAL INTELLIGENCE</small></span></a>
+  <nav class="phase-switch" aria-label="Assignment phase"><a href="/">Phase 1</a><a href="/phase2" aria-current="true">Phase 2</a></nav>
+  <div class="nav-caption">PROBLEMS</div>
+  <nav aria-label="Phase 2 problems">
+    <a class="nav-item" href="/phase2"><span class="nav-icon" aria-hidden="true">♛</span><span>Blocked N-Queens<small>A* Search</small></span></a>
+    <a class="nav-item" href="/phase2/guest-seating"><span class="nav-icon" aria-hidden="true">◎</span><span>Guest Seating<small>SAT</small></span></a>
+    <a class="nav-item" href="/phase2/killer-sudoku"><span class="nav-icon" aria-hidden="true">▤</span><span>Killer Sudoku<small>CSP</small></span></a>
+    <a class="nav-item active" href="/phase2/torso" aria-current="page"><span class="nav-icon" aria-hidden="true">⑂</span><span>Torso Decompositions<small>Local Search</small></span></a>
+  </nav>
+</aside>
+<main>
+  <header class="topbar"><span>Laboratory <span class="slash">/</span> Phase 2</span><span class="course-tag">AI · 2026/27</span></header>
+  <section class="workspace">
+    <div class="page-heading"><div><h1>Torso Decompositions</h1><p>Keep as many vertices as possible while reducing elimination width.</p></div><span class="engine-badge">Local Search</span></div>
+    <div class="experiment">
+      <section class="panel controls-panel">
+        <div class="panel-heading"><h2>Configure experiment</h2></div>
+        <form id="torso-form"><div class="control-section">
+          <label for="torso-graph">Graph</label>
+          <select id="torso-graph"><option value="path">Path · 3 vertices</option><option value="cycle">Cycle · 5 vertices</option><option value="clique">Complete · 5 vertices</option></select>
+          <label for="torso-method">Method</label>
+          <select id="torso-method"><option value="min-fill">Min-Fill</option><option value="hill">Hill climbing</option><option value="anneal">Simulated annealing</option></select>
+          <label for="torso-budget">Evaluation budget</label><input id="torso-budget" type="number" min="1" max="5000" value="200" required>
+          <label for="torso-seed">Seed</label><input id="torso-seed" type="number" min="0" max="4294967295" value="42" required>
+          <button type="submit" class="primary-button" value="single">Run method</button>
+          <button type="submit" class="secondary-button" value="compare">Compare methods</button>
+        </div></form>
+      </section>
+      <section class="panel result-panel">
+        <div class="result-heading"><div><h2>Elimination graph</h2><span id="torso-status" class="field-hint" role="status">Ready to run</span></div></div>
+        <div class="board-area"><canvas id="torso-canvas" width="440" height="320" aria-label="Graph showing the current elimination step">Elimination graph</canvas></div>
+        <div class="board-footer"><span>Solid edges are original. Dashed edges are added during elimination.</span></div>
+        <div id="torso-playback" class="presentation" hidden>
+          <div><strong>Elimination playback</strong><span id="torso-step" class="field-hint" aria-live="polite"></span></div>
+          <div class="presentation-buttons">
+            <button id="torso-play" class="small-button" type="button">Play</button>
+            <button id="torso-prev" class="small-button" type="button">Previous</button>
+            <button id="torso-next" class="small-button" type="button">Next</button>
+            <button id="torso-cut" class="small-button" type="button">Show torso</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section id="torso-results" class="panel queens-comparison" hidden>
+      <div class="panel-heading"><h2>Pareto fronts</h2></div>
+      <div class="queens-table-wrap">
+        <p class="field-hint">Select a point to inspect its elimination order. Larger size and smaller width are preferred.</p>
+        <table><thead><tr><th scope="col">Method</th><th scope="col">Evaluations</th><th scope="col">Size</th><th scope="col">Width</th><th scope="col">Cut</th><th scope="col">Order</th></tr></thead><tbody id="torso-points"></tbody></table>
+      </div>
+    </section>
+    <section class="problem-guide" aria-labelledby="torso-guide-title">
+      <div class="guide-heading"><h2 id="torso-guide-title">Torso Decompositions: from graph to search</h2></div>
+      <div class="guide-topics">
+        <details class="guide-topic" open>
+          <summary><span class="topic-number">01</span><span>Problem model</span></summary>
+          <p>The input is a connected undirected graph. Eliminating a vertex joins its remaining neighbors pairwise before removing the vertex.</p>
+          <div class="guide-formula"><div class="formula-label">Fill edge</div><div class="search-flow">0 — 1 — 2 → eliminate 1 → 0 ╌ 2</div></div>
+          <p class="guide-example">The new edge between 0 and 2 records their connection through vertex 1.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">02</span><span>Representation: order and cut</span></summary>
+          <p>A candidate contains a permutation π of all vertices and a cut t from 0 to n − 1. The torso contains the vertices after that cut.</p>
+          <div class="guide-formula"><div class="formula-label">Decision vector</div><div class="search-flow">[1, 0, 2 | t = 1] → torso vertices {0, 2}</div></div>
+          <p class="guide-example">Here vertex 1 is removed before the torso is inspected.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">03</span><span>Objective functions</span></summary>
+          <p>Maximize the number of vertices in the torso and minimize its elimination width.</p>
+          <div class="guide-formula"><div class="formula-label">Two objectives</div><div class="search-flow">Maximize size = n − t<br>Minimize width</div></div>
+          <p class="guide-example">A larger torso with greater width and a smaller torso with lower width can both be useful.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">04</span><span>Evaluation function</span></summary>
+          <p>For each vertex in the order, record its active degree just before elimination, including fill edges. Width is the maximum of those degrees from the cut onward.</p>
+          <div class="guide-formula"><div class="formula-label">Order [1, 0, 2] on a path</div><div class="search-flow">Active degrees: [2, 1, 0]<br>t = 1 → size 2, width max(1, 0) = 1</div></div>
+          <p class="guide-example">One elimination pass yields all cut widths by taking suffix maxima.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">05</span><span>Search space and neighbors</span></summary>
+          <p>For each target cut, the search explores vertex permutations. A local neighbor swaps two positions. Every evaluated permutation also provides candidates at the other cuts.</p>
+          <div class="guide-formula"><div class="formula-label">Swap neighbor</div><div class="search-flow">[0, 1, 2] → swap positions 1 and 2 → [1, 0, 2]</div></div>
+          <p class="guide-example">Swapping the first two positions changes the full-width score from 1 to 2 on the path.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">06</span><span>Algorithms: Min-Fill, hill climbing and simulated annealing</span></summary>
+          <p>Min-Fill builds an initial order by picking the vertex that adds the fewest edges. Hill climbing accepts improvements and restarts after repeated rejections. Simulated annealing can accept worsening moves while it cools.</p>
+          <div class="guide-formula"><div class="formula-label">A worsening swap in simulated annealing</div><div class="search-flow">Δ = new width − current width<br>For Δ &gt; 0, acceptance probability = e^(−Δ/T)</div></div>
+          <p class="guide-example">At the same temperature, a one-unit increase is more likely to be accepted than a two-unit increase.</p>
+        </details>
+        <details class="guide-topic">
+          <summary><span class="topic-number">07</span><span>Pareto front and comparison</span></summary>
+          <p>One point dominates another if its size is at least as large, its width is at most as large, and at least one condition is strict. Each run keeps the nondominated points it found.</p>
+          <div class="guide-formula"><div class="formula-label">Compare two points</div><div class="search-flow">(size 3, width 1) dominates (size 2, width 1)</div></div>
+          <p class="guide-example">The UI runs both metaheuristics with the same budget and seed. Min-Fill supplies the baseline with one evaluated ordering.</p>
+        </details>
+      </div>
+    </section>
+  </section>
+</main></body></html>

@@ -1,0 +1,31 @@
+{
+  "categories": "FMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFMFM",
+  "together": [
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      21,
+      22
+    ]
+  ],
+  "apart": [
+    [
+      1,
+      11
+    ],
+    [
+      2,
+      12
+    ],
+    [
+      21,
+      31
+    ]
+  ]
+}

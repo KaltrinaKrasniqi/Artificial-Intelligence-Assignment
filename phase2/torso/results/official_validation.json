@@ -1,0 +1,41 @@
+{
+  "reference": "Unmodified ESA evaluator small.py class, instantiated on each official graph; original combine_scores and pygmo used.",
+  "versions": {
+    "torch": "2.15.0+cpu",
+    "pygmo": "2.20.0",
+    "numpy": "2.5.5"
+  },
+  "graphs": [
+    {
+      "submission_sha256": "fa5a66c9a4c620d84c3d1b864aafac5c5a381a95df6850468f1cbf52282049d1",
+      "graph": "easy",
+      "vectors": 20,
+      "native_score": -1816276,
+      "official_score": -1816276.0,
+      "match": true
+    },
+    {
+      "submission_sha256": "efaa019094ec71286e53007400f69e6aa92f4a67f348b899676c74cb5881a3b0",
+      "graph": "medium",
+      "vectors": 20,
+      "native_score": -1622108,
+      "official_score": -1622108.0,
+      "match": true
+    },
+    {
+      "submission_sha256": "6d35e24dc5508e83c412203bd639066f9893527372beddc6a44013611a57ab77",
+      "graph": "hard",
+      "vectors": 20,
+      "native_score": -5299264,
+      "official_score": -5299264.0,
+      "match": true
+    }
+  ],
+  "reference_url": "https://api.optimize.esa.int/media/problems/spoc-3-torso-decompositions-small-graph-1711380312223.py",
+  "reference_sha256": "5d64ac5d67c003d96675ce8e85c02cb9d6aefa85ba3c51f55e4a16530b9163e6",
+  "prefix_width_penalty_verified": [
+    501,
+    501
+  ],
+  "seconds": 31.940808526000005
+}

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Blocked N-Queens · AI Lab</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/phase2.js"></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">▦</span>
+        <span>AI Lab<small>ARTIFICIAL INTELLIGENCE</small></span>
+      </a>
+      <nav class="phase-switch" aria-label="Assignment phase">
+        <a href="/">Phase 1</a>
+        <a href="/phase2" aria-current="page">Phase 2</a>
+      </nav>
+      <div class="nav-caption">PROBLEMS</div>
+      <nav aria-label="Phase 2 problems">
+        <a class="nav-item active" href="/phase2" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">♛</span>
+          <span>Blocked N-Queens<small>A* Search</small></span>
+        </a>
+        <a class="nav-item" href="/phase2/guest-seating">
+          <span class="nav-icon" aria-hidden="true">◎</span><span>Guest Seating<small>SAT</small></span>
+        </a>
+            <a class="nav-item" href="/phase2/killer-sudoku"><span class="nav-icon" aria-hidden="true">▤</span><span>Killer Sudoku<small>CSP</small></span></a>
+        <a class="nav-item" href="/phase2/torso"><span class="nav-icon" aria-hidden="true">⑂</span><span>Torso Decompositions<small>Local Search</small></span></a>
+    </nav>
+        
+    </aside>
+    <main>
+      <header class="topbar">
+        <span>Laboratory <span class="slash">/</span> Phase 2</span>
+        <span class="course-tag">AI · 2026/27</span>
+      </header>
+      <section class="workspace">
+        <div class="page-heading">
+          <div>
+            <h1>Blocked N-Queens</h1>
+            <p>Place one queen per row without sharing a column or diagonal or using a blocked cell.</p>
+          </div>
+          <span class="engine-badge"><span class="dot green"></span>A* Search</span>
+        </div>
+        <div class="experiment">
+          <section class="panel controls-panel">
+            <div class="panel-heading"><h2>Configure experiment</h2></div>
+            <form id="queens-form">
+              <div class="control-section">
+                <label for="queens-preset">Board</label>
+                <select id="queens-preset">
+                  <option value="easy">Easy · 8 × 8</option>
+                  <option value="medium">Medium · 12 × 12</option>
+                  <option value="hard">Hard · 16 × 16</option>
+                </select>
+                <label for="queens-heuristic">Heuristic</label>
+                <select id="queens-heuristic">
+                  <option value="h1">H1 · Queens remaining</option>
+                  <option value="h2">H2 · Empty candidate rows</option>
+                  <option value="h3" selected>H3 · Distinct-column matching</option>
+                </select>
+                <button type="submit" class="primary-button" value="single">Run A*</button>
+                <button type="submit" class="secondary-button" value="compare">Compare H1–H3</button>
+              </div>
+            </form>
+          </section>
+          <section class="panel result-panel" aria-label="Problem visualization">
+            <div class="result-heading">
+              <div>
+                <h2>Problem board</h2>
+                <span id="queens-status" class="field-hint" role="status">Loading board…</span>
+              </div>
+            </div>
+            <div class="board-area">
+              <table id="queens-board" aria-label="Blocked N-Queens board" hidden></table>
+            </div>
+            <div id="queens-legend" class="board-footer" hidden>
+              <span>♛ Queen · × Blocked cell</span>
+              <span id="queens-board-size"></span>
+            </div>
+            <div id="queens-playback" class="presentation" hidden>
+              <div>
+                <strong>Solution playback</strong>
+                <span id="queens-step" class="field-hint" aria-live="polite"></span>
+                <small>Reveals the final placement one row at a time.</small>
+              </div>
+              <div class="presentation-buttons">
+                <button type="button" class="small-button" id="queens-play">Play</button>
+                <button type="button" class="small-button" data-step="-1">Previous row</button>
+                <button type="button" class="small-button" data-step="1">Next row</button>
+                <button type="button" class="small-button" data-step="all">Show all</button>
+              </div>
+            </div>
+            <dl id="queens-metrics" class="queens-metrics queens-result" hidden></dl>
+          </section>
+        </div>
+        <section id="queens-comparison" class="panel queens-comparison" hidden>
+          <div class="panel-heading"><h2>Heuristic comparison</h2></div>
+          <div class="queens-table-wrap">
+            <table>
+              <caption id="queens-comparison-caption"></caption>
+              <thead><tr><th scope="col">Heuristic</th><th scope="col">Status</th>
+                <th scope="col">Generated</th><th scope="col">Expanded</th>
+                <th scope="col">Pruned</th><th scope="col">Time (ms)</th></tr></thead>
+              <tbody id="queens-runs"></tbody>
+            </table>
+            <p class="field-hint">Times are from one run per heuristic and can vary between runs.</p>
+          </div>
+        </section>
+        <section class="problem-guide" aria-labelledby="queens-guide-title">
+          <div class="guide-heading">
+            <h2 id="queens-guide-title">Blocked N-Queens: from model to search</h2>
+          </div>
+          <div class="guide-topics">
+            <details class="guide-topic" open>
+              <summary><span class="topic-number">01</span><span>Problem model</span></summary>
+              <p>Place one queen per row and column. Queens cannot share diagonals or occupy blocked cells.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Example board</div>
+                <pre class="search-flow">× · ♛ ·
+♛ × · ·
+· · · ♛
+· ♛ × ·</pre>
+              </div>
+              <p class="guide-example">This valid 4 × 4 placement has columns [3, 1, 4, 2]. Here × marks a blocked cell. The example also blocks (1, 1).</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">02</span><span>Representation: variables and domain</span></summary>
+              <p>Qᵣ stores the column chosen for row r. The initial domain contains the open columns in that row. Earlier placements remove attacked candidates.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Row variable</div>
+                <div class="equations"><math display="block"><mi>Q₂</mi><mo>∈</mo><mo>{</mo><mn>1</mn><mo>,</mo><mn>3</mn><mo>,</mo><mn>4</mn><mo>}</mo></math><span class="equation-caption">Row 2 starts with three candidates when (2, 2) is blocked.</span></div>
+              </div>
+              <p class="guide-example">If Q₁ = 3, the queen above rules out columns 2, 3 and 4 for row 2, leaving only column 1.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">03</span><span>Objective function</span></summary>
+              <p>Find a complete placement that satisfies the blocked-cell, column and diagonal constraints. Each placement costs 1.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Goal</div>
+                <div class="equations"><math display="block"><mi>g</mi><mo>(</mo><mi>goal</mi><mo>)</mo><mo>=</mo><mi>N</mi></math><span class="equation-caption">All feasible solutions have the same total cost.</span></div>
+              </div>
+              <p class="guide-example">For N = 4, the state [3, 1] is partial. The state [3, 1, 4, 2] meets the goal with cost 4.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">04</span><span>Evaluation function: f = g + h</span></summary>
+              <p>The queue ranks partial states by their cost so far plus the estimated remaining cost. H2 and H3 can reject provably impossible states before insertion.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Queue score</div>
+                <div class="equations"><math display="block"><mi>f</mi><mo>=</mo><mi>g</mi><mo>+</mo><mi>h</mi><mo>=</mo><mi>k</mi><mo>+</mo><mo>(</mo><mi>N</mi><mo>−</mo><mi>k</mi><mo>)</mo><mo>=</mo><mi>N</mi></math><span class="equation-caption">Score for a state retained in the queue.</span></div>
+              </div>
+              <p class="guide-example">With [3, 1] on a 4 × 4 board, g = 2 and h = 2. The score is 4.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">05</span><span>Search space and neighbors</span></summary>
+              <p>Each edge adds a legal queen in the next row. The root is the empty placement.</p>
+              <div class="guide-formula">
+                <div class="formula-label">One path through the search tree</div>
+                <pre class="search-flow">[ ] → [3] → [3, 1] → [3, 1, 4] → [3, 1, 4, 2]</pre>
+              </div>
+              <p class="guide-example">The state [3, 1, 4] has only one legal successor in the example because row 4 must use column 2.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">06</span><span>Algorithm: A*</span></summary>
+              <p>Remove the lowest-scoring state from the priority queue. For equal scores, prefer deeper states, then earlier insertions. Return UNSAT if the queue becomes empty.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Search flow</div>
+                <div class="search-flow">Pop a state → Check the goal → Generate legal moves → Apply the heuristic → Queue survivors</div>
+              </div>
+              <p class="guide-example">If [3, 1] and [2] both have score 4, the solver expands [3, 1] first because it has placed more queens.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">07</span><span>The three heuristics</span></summary>
+              <p>Each run selects one heuristic. All three return N − k when their checks pass.</p>
+              <div class="guide-formula">
+                <div class="formula-label">What each heuristic checks</div>
+                <div class="search-flow"><strong>H1</strong> Remaining rows<br><strong>H2</strong> Any empty candidate set?<br><strong>H3</strong> Can all rows get distinct columns?</div>
+              </div>
+              <p class="guide-example">If two rows each have only column 2 available, H2 keeps the state because neither set is empty. H3 prunes it.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">08</span><span>Why H3 is admissible</span></summary>
+              <p>Every valid completion assigns distinct candidate columns to the remaining rows. If no full matching exists, the state is impossible. When matching succeeds, the finite estimate N − k equals the cost of any valid completion.</p>
+              <div class="guide-formula">
+                <div class="formula-label">A matching check</div>
+                <div class="search-flow">Row 3 → {2}<br>Row 4 → {2, 4}<br>Matching: 3 → 2 and 4 → 4</div>
+              </div>
+              <p class="guide-example">This matching passes H3. A* still checks the diagonals between the two future queens when trying their placements.</p>
+            </details>
+            <details class="guide-topic">
+              <summary><span class="topic-number">09</span><span>How to read the comparison</span></summary>
+              <p>Compare H1–H3 runs each variant on the same board. Expanded counts states whose children were considered. Pruned counts states rejected before expansion.</p>
+              <div class="guide-formula">
+                <div class="formula-label">Expanded states for the medium board</div>
+                <div class="search-flow">H1 <meter max="220" value="220" aria-label="H1 expanded states"></meter> 220<br>H2 <meter max="220" value="98" aria-label="H2 expanded states"></meter> 98<br>H3 <meter max="220" value="71" aria-label="H3 expanded states"></meter> 71</div>
+              </div>
+              <p class="guide-example">H3 expanded fewer states. Compare the time column separately because finding a matching takes extra work.</p>
+            </details>
+          </div>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

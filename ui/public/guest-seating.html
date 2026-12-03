@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guest Seating · AI Lab</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/guest-seating.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">▦</span><span>AI Lab<small>ARTIFICIAL INTELLIGENCE</small></span></a>
+    <nav class="phase-switch" aria-label="Assignment phase">
+      <a href="/">Phase 1</a><a href="/phase2" aria-current="true">Phase 2</a>
+    </nav>
+    <div class="nav-caption">PROBLEMS</div>
+    <nav aria-label="Phase 2 problems">
+      <a class="nav-item" href="/phase2"><span class="nav-icon" aria-hidden="true">♛</span><span>Blocked N-Queens<small>A* Search</small></span></a>
+      <a class="nav-item active" href="/phase2/guest-seating" aria-current="page"><span class="nav-icon" aria-hidden="true">◎</span><span>Guest Seating<small>SAT</small></span></a>
+          <a class="nav-item" href="/phase2/killer-sudoku"><span class="nav-icon" aria-hidden="true">▤</span><span>Killer Sudoku<small>CSP</small></span></a>
+        <a class="nav-item" href="/phase2/torso"><span class="nav-icon" aria-hidden="true">⑂</span><span>Torso Decompositions<small>Local Search</small></span></a>
+    </nav>
+    
+  </aside>
+  <main>
+    <header class="topbar"><span>Laboratory <span class="slash">/</span> Phase 2</span><span class="course-tag">AI · 2026/27</span></header>
+    <section class="workspace">
+      <div class="page-heading"><div><h1>Guest Seating</h1><p>Seat 100 guests at 10 tables while respecting pair constraints and gender balance.</p></div><span class="engine-badge">SAT · CaDiCaL</span></div>
+      <div class="experiment">
+        <section class="panel controls-panel">
+          <div class="panel-heading"><h2>Configure experiment</h2></div>
+          <form id="seating-form">
+            <div class="control-section">
+              <label for="seating-preset">Instance</label>
+              <select id="seating-preset">
+                <option value="example">Example seating</option>
+                <option value="conflict">Conflicting pairs</option>
+              </select>
+              <p id="seating-constraints" class="field-hint"></p>
+              <button class="primary-button" type="submit">Solve instance</button>
+              <a id="seating-download" hidden>Download DIMACS CNF</a>
+            </div>
+          </form>
+        </section>
+        <section class="panel result-panel">
+          <div class="result-heading"><h2>Seating result</h2></div>
+          <div class="queens-table-wrap">
+            <p id="seating-status" role="status">Choose an instance to start.</p>
+            <p id="seating-formula" class="field-hint"></p>
+            <section id="seating-visualization" aria-label="Seating visualization">
+              <div id="seating-boards" class="seating-boards"></div>
+              <p id="seating-legend" class="field-hint">F / M shows the category for each guest.</p>
+              <div id="seating-playback" class="presentation" hidden>
+                <div><strong>Solution playback</strong><span id="seating-step" class="field-hint" aria-live="polite"></span></div>
+                <div class="presentation-buttons">
+                  <button id="seating-play" class="small-button" type="button">Play</button>
+                  <button class="small-button" type="button" data-step="-1">Previous table</button>
+                  <button class="small-button" type="button" data-step="1">Next table</button>
+                  <button class="small-button" type="button" data-step="all">Show all</button>
+                </div>
+              </div>
+              <div id="seating-conflict" class="guide-formula" hidden>
+                <div class="formula-label">WHY THIS INSTANCE IS UNSAT</div>
+                <div class="seating-proof">
+                  <p>Use <var>t</var> for whichever table guest 1 chooses. The same constraints apply at all 10 tables.</p>
+                  <div class="seating-proof-links" aria-label="Guests 1 and 2 must sit together. Guests 2 and 3 must sit together. Guests 1 and 3 must sit apart.">
+                    <span>Guest 1</span><small>← together →</small><span>Guest 2</span><small>← together →</small><span>Guest 3</span>
+                  </div>
+                  <p class="seating-proof-apart">Guest 1 ↔ Guest 3 · Must sit apart</p>
+                  <ol>
+                    <li><strong>Guest 1 chooses table <var>t</var>.</strong> Every guest must sit somewhere, so <code>x₁,ₜ = true</code> for some <var>t</var>.</li>
+                    <li><strong>Guest 2 is forced to table <var>t</var>.</strong> The together clause <code>¬x₁,ₜ ∨ x₂,ₜ</code> forces <code>x₂,ₜ = true</code>.</li>
+                    <li><strong>Guest 3 is forced to table <var>t</var>.</strong> The together clause <code>¬x₂,ₜ ∨ x₃,ₜ</code> forces <code>x₃,ₜ = true</code>.</li>
+                    <li class="seating-proof-failed"><strong>The apart clause fails.</strong> <code>¬x₁,ₜ ∨ ¬x₃,ₜ</code> becomes <code>false ∨ false</code> because both guests are at table <var>t</var>.</li>
+                  </ol>
+                  <fieldset class="seating-attempt">
+                    <legend>Inspect any table</legend>
+                    <label for="conflict-table">Try seating guest 1 at</label>
+                    <select id="conflict-table">
+                      <option value="1">Table 1</option><option value="2">Table 2</option>
+                      <option value="3">Table 3</option><option value="4">Table 4</option>
+                      <option value="5">Table 5</option><option value="6">Table 6</option>
+                      <option value="7">Table 7</option><option value="8">Table 8</option>
+                      <option value="9">Table 9</option><option value="10">Table 10</option>
+                    </select>
+                    <div id="conflict-attempt" aria-live="polite">
+                      <div class="seating-attempt-guests">
+                        <span><strong>Guest 1</strong> Chosen</span>
+                        <span><strong>Guest 2</strong> Forced by 1 ↔ 2</span>
+                        <span><strong>Guest 3</strong> Forced by 2 ↔ 3</span>
+                      </div>
+                      <p class="seating-proof-failed"><strong id="conflict-attempt-table"></strong>
+                        <code id="conflict-attempt-clause"></code>
+                      </p>
+                    </div>
+                  </fieldset>
+                  <p><strong>Consequently:</strong> The same contradiction rules out every table for guest 1, even though guest 1 must be seated. This explains the selected instance’s conflicting constraints.</p>
+                </div>
+              </div>
+            </section>
+            <details id="seating-table-details" hidden><summary>View seating as a table</summary>
+              <table id="seating-tables" hidden>
+              <caption>Validated guest assignments</caption>
+              <thead><tr><th scope="col">Table</th><th scope="col">Guests</th><th scope="col">F/M</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            </details>
+          </div>
+        </section>
+      </div>
+      <section class="problem-guide" aria-labelledby="seating-guide-title">
+        <div class="guide-heading"><h2 id="seating-guide-title">Guest Seating: from model to SAT</h2></div>
+        <div class="guide-topics">
+          <details class="guide-topic" open>
+            <summary><span class="topic-number">01</span><span>Problem model</span></summary>
+            <p>Seat 100 guests at 10 tables. Every table has 10 seats. The instance specifies a category for each guest and pairs that must sit together or apart.</p>
+            <div class="guide-formula">
+              <div class="formula-label">Input → output</div>
+              <div class="search-flow">Guest categories and pair constraints → 10 tables of 10 guests</div>
+            </div>
+            <p class="guide-example">The example contains 50 guests in each category and requires guests 1 and 2 to sit together.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">02</span><span>Representation: Boolean variables</span></summary>
+            <p>The variable xᵢ,ₜ is true exactly when guest i sits at table t. The encoder uses 1,000 seating variables before adding counter variables.</p>
+            <div class="guide-formula">
+              <div class="formula-label">DIMACS variable ID</div>
+              <div class="search-flow">id(i, t) = 10(i − 1) + t</div>
+            </div>
+            <p class="guide-example">If literal 164 is true in a model, guest 17 sits at table 4.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">03</span><span>Objective and evaluation</span></summary>
+            <p>A seating is feasible when it satisfies every constraint. CaDiCaL reports SAT when it finds a satisfying assignment and UNSAT when it proves that none exists.</p>
+            <div class="guide-formula">
+              <div class="formula-label">How CNF is evaluated</div>
+              <div class="search-flow">(x₁ ∨ x₂) ∧ (¬x₁ ∨ ¬x₂)</div>
+            </div>
+            <p class="guide-example">If x₁ is true and x₂ is false, both clauses are satisfied. This pattern requires exactly one of the two choices.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">04</span><span>Assignment and capacity</span></summary>
+            <p>For each guest, one clause requires a table and pairwise clauses prevent duplicate assignments. Each table is limited to 10 guests. Together these conditions fill all 100 seats.</p>
+            <div class="guide-formula">
+              <div class="formula-label">Each guest has exactly one table</div>
+              <div class="search-flow">(xᵢ,₁ ∨ … ∨ xᵢ,₁₀) ∧ all pairwise exclusions</div>
+            </div>
+            <p class="guide-example">A pairwise clause ¬xᵢ,₁ ∨ ¬xᵢ,₂ rules out placing the same guest at tables 1 and 2.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">05</span><span>Together and apart constraints</span></summary>
+            <p>An apart pair may never occupy the same table. A together pair must have the same assignment at every table.</p>
+            <div class="guide-formula">
+              <div class="formula-label">Clauses for a pair (i, j) at table t</div>
+              <div class="search-flow">Apart: (¬xᵢ,ₜ ∨ ¬xⱼ,ₜ)<br>Together: (¬xᵢ,ₜ ∨ xⱼ,ₜ) ∧ (¬xⱼ,ₜ ∨ xᵢ,ₜ)</div>
+            </div>
+            <p class="guide-example">Guests 1 and 2 must sit together, so assigning guest 1 to table 1 forces guest 2 to that table.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">06</span><span>Gender balance</span></summary>
+            <p>For a full table, let f be the number of guests in category F. The other category has 10 − f guests. The per-table difference must be at most 3.</p>
+            <div class="guide-formula">
+              <div class="formula-label">Allowed counts</div>
+              <div class="search-flow">|f − (10 − f)| ≤ 3 ⇒ 4 ≤ f ≤ 6</div>
+            </div>
+            <p class="guide-example">A 6/4 split differs by 2 and is allowed. A 7/3 split differs by 4.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">07</span><span>Sequential counter: from counts to CNF</span></summary>
+            <p>The variable sᵢ,ⱼ records whether at least j of the first i inputs are true. The encoder translates the recurrence into four CNF clauses per step before simplifying constants.</p>
+            <div class="guide-formula">
+              <div class="formula-label">Counter recurrence</div>
+              <div class="search-flow">sᵢ,ⱼ ↔ p ∨ (q ∧ yᵢ)<br>p = sᵢ₋₁,ⱼ and q = sᵢ₋₁,ⱼ₋₁<br>(¬p ∨ s) ∧ (¬q ∨ ¬yᵢ ∨ s) ∧ (¬s ∨ p ∨ q) ∧ (¬s ∨ p ∨ yᵢ), where s = sᵢ,ⱼ</div>
+            </div>
+            <p class="guide-example">To enforce capacity, the encoder sets the threshold for 11 guests to false. For category F, it requires the threshold for 4 and forbids the threshold for 7.</p>
+          </details>
+          <details class="guide-topic">
+            <summary><span class="topic-number">08</span><span>Reading the SAT and UNSAT results</span></summary>
+            <p>The C++ encoder writes DIMACS CNF. CaDiCaL solves it and the UI validates the decoded seating against the instance before showing it.</p>
+            <div class="guide-formula">
+              <div class="formula-label">From instance to result</div>
+              <div class="search-flow">JSON instance → C++ CNF encoder → CaDiCaL → SAT / UNSAT</div>
+            </div>
+            <p class="guide-example">The conflicting instance links guests 1–2 and 2–3 with together constraints, then requires 1–3 to sit apart. This produces UNSAT.</p>
+          </details>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
