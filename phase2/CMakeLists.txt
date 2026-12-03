@@ -45,13 +45,13 @@ set_target_properties(killer_sudoku_checks PROPERTIES
   CXX_EXTENSIONS OFF
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-add_executable(torso torso/main.cpp torso/graph.cpp torso/score.cpp torso/search.cpp)
+add_executable(torso torso/main.cpp torso/graph.cpp torso/score.cpp torso/neural.cpp torso/search.cpp)
 target_compile_features(torso PRIVATE cxx_std_17)
 set_target_properties(torso PROPERTIES
   CXX_EXTENSIONS OFF
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-add_executable(torso_checks torso/checks.cpp torso/graph.cpp torso/score.cpp torso/search.cpp)
+add_executable(torso_checks torso/checks.cpp torso/graph.cpp torso/score.cpp torso/neural.cpp torso/search.cpp)
 target_compile_features(torso_checks PRIVATE cxx_std_17)
 set_target_properties(torso_checks PROPERTIES
   CXX_EXTENSIONS OFF

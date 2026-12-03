@@ -80,7 +80,8 @@ void search(const std::string &graph_path, const std::string &output, SearchOpti
     auto score = validate_submission(graph, submission);
     std::cout << "Graph: " << problem << " Method: " << options.method
               << " Seconds: " << result.seconds << " Evaluations: " << result.evaluations
-              << " Vectors: " << result.front.size() << " Score: " << score << std::endl;
+              << " Vectors: " << result.front.size() << " Score: " << score
+              << " Neural generations: " << result.neural_generations << std::endl;
 }
 } // namespace
 

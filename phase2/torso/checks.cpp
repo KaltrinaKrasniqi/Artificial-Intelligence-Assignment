@@ -1,4 +1,5 @@
 #include "torso.hpp"
+#include "neural.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -79,6 +80,22 @@ int main() {
         require(official_profile(example, {0, 1, 2, 4, 5, 3, 6, 8, 9, 7})[6] == 2,
                 "Official example differs.");
         std::mt19937 random(8921);
+        {
+            Ordering base{0, 1, 2, 4, 5, 3, 6, 8, 9, 7};
+            NeuralSearch neural(example, base, random);
+            require(neural.ordering(NeuralSearch::Weights{}) == base,
+                    "Zero neural residual must preserve the starting ordering.");
+            for (int i = 0; i < 48; ++i) {
+                auto order = neural.propose(random);
+                auto sorted = order;
+                std::sort(sorted.begin(), sorted.end());
+                Ordering expected(example.n);
+                std::iota(expected.begin(), expected.end(), 0);
+                require(sorted == expected, "Neural search did not produce a permutation.");
+                neural.observe(-double(i % 5));
+            }
+            require(neural.generations() == 3, "Neural generation accounting differs.");
+        }
         for (int trial = 0; trial < 400; ++trial) {
             int n = 2 + random() % 18;
             std::vector<std::pair<int, int>> edges;
@@ -98,6 +115,11 @@ int main() {
             Ordering expected(n);
             std::iota(expected.begin(), expected.end(), 0);
             require(sorted == expected, "Greedy output is not a permutation.");
+            if (trial < 20) {
+                auto fill = greedy_order(graph, random, true, 8);
+                require(official_profile(graph, fill) == literal(graph, fill),
+                        "Minimum-fill construction disagrees with literal elimination.");
+            }
         }
         for (int n : {63, 64, 65, 127, 128, 129}) {
             std::vector<std::pair<int, int>> edges;
@@ -167,6 +189,18 @@ int main() {
             auto resumed = run(example, options);
             require(hypervolume(resumed.front, 10) >= hypervolume(first.front, 10),
                     "Resuming lost an archived result.");
+        }
+        {
+            SearchOptions options;
+            options.method = "anneal";
+            options.seconds = 5;
+            options.evaluations = 3001;
+            auto focused = run(example, options);
+            require(focused.evaluations == options.evaluations,
+                    "Focused annealing exceeded its evaluation budget.");
+            for (const auto &point : focused.front)
+                require(point.width == literal(example, point.order)[point.cut],
+                        "Focused annealing archived an incorrect objective.");
         }
         rejects([&] { official_profile(example, Ordering(10, 0)); });
         rejects([&] { official_profile(example, {0, 1}); });

@@ -1,9 +1,11 @@
 #include "torso.hpp"
+#include "neural.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <queue>
 #include <stdexcept>
@@ -77,79 +79,6 @@ Ordering crossover(const Ordering &a, const Ordering &b, std::mt19937 &random) {
     return child;
 }
 
-struct Policy {
-    std::array<double, 40> weights{};
-};
-struct Features {
-    std::vector<std::array<double, 4>> self, neighbor;
-};
-Features policy_features(const Graph &graph, const Ordering &base) {
-    std::vector<int> rank(graph.n), degree(graph.n), core(graph.n);
-    std::vector<bool> removed(graph.n);
-    using Entry = std::pair<int, int>;
-    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> heap;
-    for (int i = 0; i < graph.n; ++i) {
-        rank[base[i]] = i;
-        degree[i] = static_cast<int>(graph.adjacent[i].size());
-        heap.emplace(degree[i], i);
-    }
-    while (!heap.empty()) {
-        auto [d, v] = heap.top();
-        heap.pop();
-        if (removed[v] || degree[v] != d)
-            continue;
-        removed[v] = true;
-        core[v] = d;
-        for (int u : graph.adjacent[v])
-            if (!removed[u] && degree[u] > d) {
-                --degree[u];
-                heap.emplace(degree[u], u);
-            }
-    }
-    double maximum = 1;
-    for (const auto &neighbors : graph.adjacent)
-        maximum = std::max(maximum, std::log1p(double(neighbors.size())));
-    const int max_core = std::max(1, *std::max_element(core.begin(), core.end()));
-    Features features;
-    features.self.resize(graph.n);
-    features.neighbor.resize(graph.n);
-    for (int v = 0; v < graph.n; ++v) {
-        double neighbor_degree = 0;
-        for (int u : graph.adjacent[v])
-            neighbor_degree += std::log1p(double(graph.adjacent[u].size())) / maximum;
-        features.self[v] = {double(rank[v]) / graph.n,
-                            std::log1p(double(graph.adjacent[v].size())) / maximum,
-                            neighbor_degree / std::max<std::size_t>(1, graph.adjacent[v].size()),
-                            double(core[v]) / max_core};
-    }
-    for (int v = 0; v < graph.n; ++v)
-        for (int u : graph.adjacent[v])
-            for (int j = 0; j < 4; ++j)
-                features.neighbor[v][j] +=
-                    features.self[u][j] / std::max<std::size_t>(1, graph.adjacent[v].size());
-    return features;
-}
-Ordering policy_order(const Features &features, const Policy &policy) {
-    const int n = static_cast<int>(features.self.size());
-    std::vector<double> scores(n);
-    for (int v = 0; v < n; ++v) {
-        double score = features.self[v][0];
-        for (int hidden = 0; hidden < 4; ++hidden) {
-            double value = policy.weights[hidden * 9 + 8];
-            for (int j = 0; j < 4; ++j)
-                value += policy.weights[hidden * 9 + j] * features.self[v][j] +
-                         policy.weights[hidden * 9 + 4 + j] * features.neighbor[v][j];
-            score += policy.weights[36 + hidden] * std::tanh(value);
-        }
-        scores[v] = score;
-    }
-    Ordering order(n);
-    std::iota(order.begin(), order.end(), 0);
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-        return scores[a] != scores[b] ? scores[a] < scores[b] : a < b;
-    });
-    return order;
-}
 } // namespace
 
 Experiment run(const Graph &graph, const SearchOptions &options) {
@@ -212,19 +141,41 @@ Experiment run(const Graph &graph, const SearchOptions &options) {
     Candidate champion = current;
     if (resumed_best.quality > champion.quality)
         current = champion = std::move(resumed_best);
-    const Ordering base = current.order;
-    const auto features = policy_features(graph, base);
     std::vector<Candidate> population{current};
-    Policy policy, paired_base;
-    std::array<double, 40> direction{};
-    bool negative_pair = false;
-    double mutation_scale = 0.15;
-    int policy_trials = 0, policy_successes = 0;
+    const int starts =
+        options.evaluations ? std::min<std::uint64_t>(16, options.evaluations / 5) : 16;
+    for (int i = 0; i < starts && (options.evaluations || elapsed() < options.seconds * 0.08);
+         ++i) {
+        auto seed = evaluate(greedy_order(graph, random, true, i % 4 == 0 ? 8 : 1));
+        if (seed.quality > champion.quality)
+            current = champion = seed;
+        if (population.size() < 16 &&
+            std::none_of(population.begin(), population.end(),
+                         [&](const auto &candidate) { return candidate.order == seed.order; }))
+            population.push_back(std::move(seed));
+    }
+    std::unique_ptr<NeuralSearch> neural;
+    if (options.method == "neuro" || options.method == "portfolio")
+        neural = std::make_unique<NeuralSearch>(graph, champion.order, random);
+    Candidate neural_elite = champion;
+    double neural_gain = -1;
+    std::uint64_t reference_generation = std::numeric_limits<std::uint64_t>::max();
+    std::vector<int> neural_reference(graph.n);
     std::array<double, 4> operator_credit{1, 1, 1, 1};
     double loss_sum = 0;
     int loss_count = 0;
-
-    double policy_quality = current.quality;
+    std::string previous_method;
+    int focus_width = -1;
+    std::uint64_t local_steps = 0;
+    const auto local_quality = [&](const Candidate &candidate) {
+        if (focus_width < 0 || candidate.raw[0] > 500)
+            return candidate.quality;
+        auto position = std::find_if(candidate.raw.begin(), candidate.raw.end(),
+                                     [&](int width) { return width <= focus_width; });
+        const auto cut = std::distance(candidate.raw.begin(), position);
+        return -double(cut) * graph.n + 0.001 * candidate.quality / graph.n;
+    };
+    double phase_start = elapsed();
     double temperature = std::max(1.0, graph.n * 0.5);
     std::uint64_t stale = 0, iteration = 0;
     double checkpoint_time = -1;
@@ -238,14 +189,55 @@ Experiment run(const Graph &graph, const SearchOptions &options) {
            (!options.evaluations || result.evaluations < options.evaluations)) {
         ++iteration;
         std::string method = options.method;
+        const double fraction = options.evaluations
+                                    ? double(result.evaluations) / options.evaluations
+                                    : elapsed() / options.seconds;
+        if (method == "neuro")
+            method = fraction < 0.55 ? "neuro" : "anneal";
         if (method == "portfolio") {
-            const std::array<std::string, 4> methods{"hill", "anneal", "evolution", "neuro"};
-            method = methods[static_cast<int>(elapsed() / 30) % 4];
+            const std::array<std::string, 4> methods{"neuro", "anneal", "evolution", "hill"};
+            double cycle = options.evaluations
+                               ? fraction
+                               : std::fmod(elapsed(), std::min(120.0, options.seconds)) /
+                                     std::min(120.0, options.seconds);
+            method = methods[std::min(3, int(cycle * 4))];
         }
+        if (method != previous_method) {
+            current = previous_method == "neuro" ? neural_elite : champion;
+            if (method == "neuro") {
+                neural_elite = champion;
+                neural_gain = -1;
+            }
+            loss_sum = 0;
+            loss_count = 0;
+            phase_start = elapsed();
+            previous_method = method;
+            focus_width = -1;
+            local_steps = 0;
+        }
+        if (method == "anneal" && local_steps++ % 1000 == 0) {
+            focus_width = -1;
+            if ((local_steps / 1000) % 3 != 0) {
+                focus_width = 1 + random() % std::max(1, std::min(500, champion.raw[0]));
+                int witness = -1;
+                for (int width = 0; width <= focus_width; ++width)
+                    if (present[width] && (witness < 0 || best[width].cut < best[witness].cut))
+                        witness = width;
+                if (witness >= 0)
+                    current = evaluate(best[witness].order);
+            } else {
+                current = champion;
+            }
+            loss_count = 0;
+            loss_sum = 0;
+            phase_start = elapsed();
+        }
+        if (options.evaluations && result.evaluations >= options.evaluations)
+            break;
         Candidate proposal;
-        bool restart = stale > 1500;
+        bool restart = method != "neuro" && focus_width < 0 && stale > 5000;
         if (method == "greedy" || restart) {
-            proposal = evaluate(greedy_order(graph, random, true));
+            proposal = evaluate(greedy_order(graph, random, true, iteration % 4 == 0 ? 8 : 1));
             stale = 0;
         } else if (method == "evolution" && population.size() > 1) {
             const auto tournament = [&] {
@@ -261,26 +253,32 @@ Experiment run(const Graph &graph, const SearchOptions &options) {
             temporary.raw = population[a].raw;
             proposal = evaluate(perturb(temporary, random, 1));
         } else if (method == "neuro") {
-            if (!negative_pair) {
-                paired_base = policy;
-                for (auto &delta : direction)
-                    delta = mutation_scale * normal(random);
+            if (reference_generation != neural->generations()) {
+                reference_generation = neural->generations();
+                auto points = front();
+                std::size_t index = 0;
+                int width = graph.n;
+                for (int t = 0; t < graph.n; ++t) {
+                    while (index < points.size() && points[index].cut <= t)
+                        width = std::min(width, points[index++].width);
+                    neural_reference[t] = width;
+                }
             }
-            Policy child = paired_base;
-            for (std::size_t i = 0; i < child.weights.size(); ++i)
-                child.weights[i] += (negative_pair ? -1 : 1) * direction[i];
-            negative_pair = !negative_pair;
-            proposal = evaluate(policy_order(features, child));
-            ++policy_trials;
-            if (proposal.quality > policy_quality) {
-                policy = child;
-                policy_quality = proposal.quality;
-                ++policy_successes;
+            proposal = evaluate(neural->propose(random));
+            double gain = 0;
+            if (proposal.raw[0] <= 500) {
+                for (int t = 0; t < graph.n; ++t)
+                    gain += std::max(0, neural_reference[t] - proposal.raw[t]);
+                neural->observe(gain +
+                                0.001 * (proposal.quality - double(graph.n) * graph.n) / graph.n);
+            } else {
+                neural->observe(proposal.quality);
             }
-            if (policy_trials == 100) {
-                mutation_scale =
-                    std::clamp(mutation_scale * (policy_successes > 20 ? 1.15 : 0.85), 0.01, 2.0);
-                policy_trials = policy_successes = 0;
+            if (proposal.raw[0] <= 500 &&
+                (gain > neural_gain ||
+                 (gain == neural_gain && proposal.quality > neural_elite.quality))) {
+                neural_gain = gain;
+                neural_elite = proposal;
             }
         } else {
             std::array<double, 4> weights;
@@ -289,21 +287,22 @@ Experiment run(const Graph &graph, const SearchOptions &options) {
             std::discrete_distribution<int> select(weights.begin(), weights.end());
             int kind = select(random);
             proposal = evaluate(perturb(current, random, kind));
-            operator_credit[kind] = 0.98 * operator_credit[kind] +
-                                    0.02 * (proposal.quality > current.quality ? 1.0 : 0.0);
+            operator_credit[kind] =
+                0.98 * operator_credit[kind] +
+                0.02 * (local_quality(proposal) > local_quality(current) ? 1.0 : 0.0);
         }
         if (proposal.quality > champion.quality) {
             champion = proposal;
             stale = 0;
         } else
             ++stale;
-        const double delta = proposal.quality - current.quality;
+        const double delta = local_quality(proposal) - local_quality(current);
         if (delta < 0 && current.raw[0] <= 500 && proposal.raw[0] <= 500 && loss_count < 200) {
             loss_sum -= delta;
             ++loss_count;
-            temperature = std::max(1.0, loss_sum / loss_count / -std::log(0.1));
+            temperature = std::max(1.0, loss_sum / loss_count / -std::log(0.05));
         }
-        const double progress = std::fmod(elapsed(), 30.0) / 30;
+        const double progress = std::fmod(elapsed() - phase_start, 30.0) / 30;
         const double cooling = std::max(0.05, temperature * std::pow(0.002, progress));
         if (delta >= 0 || restart || method == "greedy" ||
             (method == "anneal" && chance(random) < std::exp(delta / cooling)))
@@ -331,6 +330,8 @@ Experiment run(const Graph &graph, const SearchOptions &options) {
     }
     result.front = select_points(front(), graph.n);
     result.seconds = elapsed();
+    if (neural)
+        result.neural_generations = neural->generations();
     checkpoint();
     return result;
 }

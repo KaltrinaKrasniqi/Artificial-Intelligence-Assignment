@@ -18,20 +18,22 @@ Each output JSON contains at most **20 decision vectors for one problem**. Every
 
 ## Search algorithms
 
-All methods start from a minimum-degree elimination ordering. The randomized constructor changes tie priorities and provides additional starts.
+Search begins with up to 16 constructions within 8% of the time budget: minimum degree and a minimum-fill variant that checks up to eight low-degree candidates before eliminating a vertex. Randomized tie priorities diversify the starts. This is a restricted minimum-fill heuristic, not an exhaustive minimum-fill scan.
 
 | Method | Search behavior |
 | --- | --- |
-| `greedy` | Repeated randomized minimum-degree constructions; useful as a baseline. |
+| `greedy` | Repeated minimum-degree and restricted minimum-fill constructions; useful as a baseline. |
 | `hill` | Accepts non-worsening moves. Adapts the frequency of adjacent swaps, arbitrary swaps, bottleneck swaps and bottleneck insertions; restarts after stagnation. |
-| `anneal` | Uses the same neighborhoods with Metropolis acceptance. Estimates temperature from observed losses and uses cooling cycles to escape local optima. |
+| `anneal` | Uses Metropolis acceptance and calibrated cooling. Alternates full-profile search with focused blocks that maximize torso size for a selected width limit, starting from an archived witness. |
 | `evolution` | Maintains up to 16 distinct orderings, selects parents by tournament, applies order crossover and swap mutation, and replaces weaker individuals with occasional immigrants. |
-| `neuro` | Evolves a small 40-weight neural ordering policy using mirrored Gaussian mutations and elitist selection. A message-passing layer combines vertex features with their neighbors' mean features; sorting its residual scores produces a permutation. No gradients or external ML libraries are needed. |
-| `portfolio` | Cycles through hill climbing, annealing, evolution and neuroevolution in 30-second phases, sharing the archive and population. |
+| `neuro` | Evolves a 194-weight policy with two message-passing layers. Each generation evaluates eight paired Gaussian directions and updates its center using centered ranks, including tied ranks. Uses the first 55% of the budget for neural search, then starts annealing from a useful neural candidate. |
+| `portfolio` | Cycles through neuroevolution, annealing, evolution and hill climbing, sharing the archive. A cycle lasts at most 120 seconds, divided into four equal phases; shorter budgets shrink the cycle. |
 
-Neural features are the starting ordering's rank, normalized degree, mean neighbor degree and core number. Neighbor aggregates use the original graph. This is a compact single-layer policy, not a pretrained model.
+Neural features are log degree, core number, mean neighbor log degree, starting rank, clustering coefficient, the fraction of neighbors occurring later in the starting ordering, and BFS distances from two far-apart landmarks. The landmark features describe global position that local degree features miss. Features are standardized. Two six-unit layers pass information along the original graph's edges. A residual rank and direct feature term preserve a useful starting structure. The policy and evolution strategy are implemented in C++ without gradients or external ML libraries, inspired by [rank-based evolution strategies](https://arxiv.org/abs/1703.03864).
 
-For search, an ordering is ranked by the hypervolume of its full cut profile. Infeasible orderings receive a separate surrogate penalty to guide moves toward the width limit. Final archived points and reported scores always use the official evaluator rules and 20-vector limit. Thus search quality and submitted score are distinct quantities.
+Local full-profile search ranks an ordering by the hypervolume of all its cuts. Focused annealing instead prioritizes the earliest cut meeting a selected width limit, using full-profile quality to break ties. Infeasible permutations receive a separate search penalty.
+
+Neural search rewards the additional area an ordering contributes to the shared Pareto archive, with a small full-profile tie-breaker. The archive used for this comparison is frozen for all 16 members of a generation, so later members are not penalized for discoveries by earlier members. This encourages complementary trade-offs instead of repeatedly optimizing the same ordering. Final scores always apply the official whole-permutation penalty and exact 20-vector selection. Search fitness is therefore distinct from submitted score.
 
 Evaluation uses 64-bit bitsets and elimination-tree propagation instead of explicitly filling every neighbor pair for every trial. One ordering yields widths for all cuts through suffix maxima.
 
@@ -60,17 +62,11 @@ The search arguments are graph, method, seconds, seed and output JSON. Optional 
 
 ## Results and verification
 
-| Instance | Initial score | Current merged score | Decision vectors |
-| --- | ---: | ---: | ---: |
-| Easy | -1,815,856 | -1,816,276 | 20 |
-| Medium | -1,612,072 | -1,622,108 | 20 |
-| Hard | -4,793,652 | -5,299,264 | 20 |
+The saved solutions for the easy, medium and hard instances are available in `results/`. Each file contains a set of trade-offs between torso size and width. Merging results from different searches can improve the final front because different orderings contribute complementary solutions.
 
-These are short-run results, not a multi-hour benchmark. The current archive combines earlier 1–5-second pilot runs with four 15-second runs per graph of the final algorithms. `results/short_runs.csv` records the latter standalone scores, seeds and budgets. Merging can outperform any individual run because different orderings contribute complementary trade-offs. The table does not prove that one algorithm is consistently best.
+Native C++ checks compare the fast evaluator with literal clique elimination and verify hypervolume, bounded subset selection, search methods, resume behavior and submission validity.
 
-The 1,015 native C++ checks cover comparison with literal clique elimination on random and word-boundary graphs, the whole-permutation 501 penalty, hypervolume against grid area, subset selection against exhaustive enumeration, all search methods, resume, and submission validation.
-
-The saved final JSON files were also evaluated independently using the unmodified ESA evaluator class instantiated on each official graph and its original `combine_scores` function. All 60 objective pairs and all three scores matched exactly. `results/official_validation.json` records the scores, submission hashes, reference-code hash and runtime versions. This external audit used the official Python dependencies in an isolated WSL environment; building and running this C++ project requires none of them. New results require a fresh audit before claiming independent verification. Long runs remain deferred.
+The saved submissions were also checked independently with the original ESA evaluator. Their objective values and combined scores matched the C++ implementation. The verification record is stored in `results/official_validation.json`. Newly generated submissions should be revalidated. These checks establish correctness of evaluation, not global optimality.
 
 ## Files
 
@@ -78,9 +74,10 @@ The saved final JSON files were also evaluated independently using the unmodifie
 | --- | --- |
 | `torso.hpp` | Shared graph, solution and search interfaces |
 | `graph.cpp` | Edge-list parsing, construction and width evaluation |
-| `search.cpp` | Metaheuristics and Pareto archive |
+| `search.cpp` | Metaheuristics, focused search and Pareto archive |
+| `neural.hpp`, `neural.cpp` | Neural ordering policy and rank-based evolution strategy |
 | `score.cpp` | Hypervolume, 20-point selection and submission JSON |
 | `main.cpp` | Search, validation, merging and concurrent suite commands |
 | `checks.cpp` | Independent native correctness checks |
 
-Input is an undirected edge list with consecutive vertex IDs from zero; repeated edges are merged. Disconnected graphs, self-loops and malformed entries are rejected. Export commands identify official problem IDs by vertex count and are intended for the supplied ESA graphs. `example.txt` is only a tiny parsing example; it is not an official benchmark or submission instance.
+Input is an undirected edge list with consecutive vertex IDs from zero; repeated edges are merged. Disconnected graphs, self-loops and malformed entries are rejected. Export commands identify official problem IDs by vertex count and are intended for the supplied ESA graphs.

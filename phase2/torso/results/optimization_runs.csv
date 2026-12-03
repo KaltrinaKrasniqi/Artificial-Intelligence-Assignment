@@ -1,0 +1,22 @@
+run,graph,method,budget_seconds,seed,score,initialization
+hybrid-73,easy,neuro,45,73,-1816513,warm restart from previous archive
+hybrid-73,medium,neuro,45,73,-1630769,warm restart from previous archive
+hybrid-73,hard,neuro,45,73,-5360269,warm restart from previous archive
+archive-79,easy,neuro,45,79,-1817000,warm restart from previous archive
+archive-79,medium,neuro,45,79,-1677753,warm restart from previous archive
+archive-79,hard,neuro,45,79,-5370450,warm restart from previous archive
+fill-83,easy,neuro,45,83,-1821609,warm restart from previous archive
+fill-83,medium,neuro,45,83,-1681257,warm restart from previous archive
+fill-83,hard,neuro,45,83,-5392783,warm restart from previous archive
+focused-89,easy,neuro,45,89,-1822643,warm restart from previous archive
+focused-89,medium,neuro,45,89,-1681408,warm restart from previous archive
+focused-89,hard,neuro,45,89,-5396758,warm restart from previous archive
+anneal-97,easy,anneal,60,97,-1822654,warm restart from previous archive
+anneal-97,medium,anneal,60,97,-1681542,warm restart from previous archive
+anneal-97,hard,anneal,60,97,-5398110,warm restart from previous archive
+landmarks-103,easy,neuro,45,103,-1824837,warm restart from previous archive
+landmarks-103,medium,neuro,45,103,-1682149,warm restart from previous archive
+landmarks-103,hard,neuro,45,103,-5401925,warm restart from previous archive
+final-109,easy,neuro,60,109,-1825192,warm restart from previous archive
+final-109,medium,neuro,60,109,-1683263,warm restart from previous archive
+final-109,hard,neuro,60,109,-5404462,warm restart from previous archive

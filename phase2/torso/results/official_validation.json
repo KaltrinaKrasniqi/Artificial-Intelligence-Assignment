@@ -7,27 +7,27 @@
   },
   "graphs": [
     {
-      "submission_sha256": "fa5a66c9a4c620d84c3d1b864aafac5c5a381a95df6850468f1cbf52282049d1",
+      "submission_sha256": "bd96a0af8176b50538683f2381c924daf0f34e94a6789c4cebd81a3f5dc1a324",
       "graph": "easy",
-      "vectors": 20,
-      "native_score": -1816276,
-      "official_score": -1816276.0,
+      "vectors": 17,
+      "native_score": -1825192,
+      "official_score": -1825192.0,
       "match": true
     },
     {
-      "submission_sha256": "efaa019094ec71286e53007400f69e6aa92f4a67f348b899676c74cb5881a3b0",
+      "submission_sha256": "032cac15b3afad0ea00287dde97932ae06960a5406b1bb4418403ffd6266bc1e",
       "graph": "medium",
       "vectors": 20,
-      "native_score": -1622108,
-      "official_score": -1622108.0,
+      "native_score": -1683263,
+      "official_score": -1683263.0,
       "match": true
     },
     {
-      "submission_sha256": "6d35e24dc5508e83c412203bd639066f9893527372beddc6a44013611a57ab77",
+      "submission_sha256": "f800dba122000debd39589f817ecd4f3a19ab6b80b2a2f36f950857903e0449c",
       "graph": "hard",
       "vectors": 20,
-      "native_score": -5299264,
-      "official_score": -5299264.0,
+      "native_score": -5404462,
+      "official_score": -5404462.0,
       "match": true
     }
   ],
@@ -37,5 +37,5 @@
     501,
     501
   ],
-  "seconds": 31.940808526000005
+  "seconds": 38.056249736999995
 }

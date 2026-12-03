@@ -33,11 +33,13 @@ struct Experiment {
     std::vector<Point> front;
     std::uint64_t evaluations = 0;
     double seconds = 0;
+    std::uint64_t neural_generations = 0;
 };
 Graph read_graph(std::istream &input);
 std::vector<int> raw_profile(const Graph &graph, const Ordering &order);
 std::vector<int> official_profile(const Graph &graph, const Ordering &order);
-Ordering greedy_order(const Graph &graph, std::mt19937 &random, bool randomized);
+Ordering greedy_order(const Graph &graph, std::mt19937 &random, bool randomized,
+                      int fill_candidates = 1);
 std::vector<Point> nondominated(std::vector<Point> points);
 std::int64_t hypervolume(const std::vector<Point> &points, int n);
 std::vector<Point> select_points(std::vector<Point> points, int n, int maximum = 20);

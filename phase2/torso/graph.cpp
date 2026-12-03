@@ -110,7 +110,10 @@ std::vector<int> official_profile(const Graph &graph, const Ordering &order) {
     return profile;
 }
 
-Ordering greedy_order(const Graph &graph, std::mt19937 &random, bool randomized) {
+Ordering greedy_order(const Graph &graph, std::mt19937 &random, bool randomized,
+                      int fill_candidates) {
+    if (fill_candidates < 1 || fill_candidates > 32)
+        throw std::runtime_error("Use between 1 and 32 fill candidates.");
     const int words = (graph.n + 63) / 64;
     std::vector<Bits> adjacency(graph.n, Bits(words));
     for (auto [a, b] : graph.edges) {
@@ -129,10 +132,41 @@ Ordering greedy_order(const Graph &graph, std::mt19937 &random, bool randomized)
     }
     Ordering order;
     while (order.size() < static_cast<std::size_t>(graph.n)) {
-        auto [d, p, v] = heap.top();
-        heap.pop();
-        if (removed[v] || degree[v] != d)
-            continue;
+        std::vector<Entry> choices;
+        while (!heap.empty() && choices.size() < static_cast<std::size_t>(fill_candidates)) {
+            auto entry = heap.top();
+            heap.pop();
+            auto [d, p, v] = entry;
+            if (removed[v] || degree[v] != d ||
+                std::find(choices.begin(), choices.end(), entry) != choices.end())
+                continue;
+            choices.push_back(entry);
+        }
+        std::size_t chosen = 0;
+        std::int64_t least_fill = std::numeric_limits<std::int64_t>::max();
+        for (std::size_t i = 0; choices.size() > 1 && i < choices.size(); ++i) {
+            const auto [d, p, v] = choices[i];
+            std::int64_t fill = 0;
+            for (int word = 0; word < words; ++word) {
+                auto bits = adjacency[v][word];
+                while (bits) {
+                    int u = word * 64 + __builtin_ctzll(bits);
+                    bits &= bits - 1;
+                    int shared = 0;
+                    for (int w = 0; w < words; ++w)
+                        shared += __builtin_popcountll(adjacency[v][w] & adjacency[u][w]);
+                    fill += d - 1 - shared;
+                }
+            }
+            if (fill < least_fill) {
+                least_fill = fill;
+                chosen = i;
+            }
+        }
+        for (std::size_t i = 0; i < choices.size(); ++i)
+            if (i != chosen)
+                heap.push(choices[i]);
+        auto [d, p, v] = choices.at(chosen);
         removed[v] = true;
         order.push_back(v);
         auto neighbors = adjacency[v];
