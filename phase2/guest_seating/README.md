@@ -1,4 +1,4 @@
-# Guest Seating: SAT Formula in C++
+# Guest Seating: SAT Formula
 
 ## Problem and goal
 
